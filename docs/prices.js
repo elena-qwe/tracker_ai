@@ -66,6 +66,12 @@
     return title => { const t = norm(title); const r = rules.find(r => r.rx.test(t)); return r ? r.name : null; };
   }
 
+  // Ссылка годится, только если это обычный http(s): из фида приходит чужой текст, javascript: и подобное отсекаем.
+  const safeUrl = u => (typeof u === 'string' && /^https?:\/\/[^\s]+$/i.test(u) && u.length <= 2000) ? u : null;
+
+  // Магазины, у которых в файле города есть хотя бы одно предложение. Остальным интерфейс покажет «Нет данных для этого города».
+  const storesWithData = offers => new Set(offers.map(o => o.store));
+
   // Готовит предложения из файла города: определяет ингредиент и считает цену за единицу.
   // Предложения, которые не удалось опознать или нормализовать, пропускаются и считаются в dropped.
   function prepare(data, catalog) {
@@ -78,7 +84,7 @@
       const spec = ingredient && catalog[ingredient];
       if (!spec || !n || n.basis !== spec.basis) { dropped++; continue; }
       offers.push({ store: o.store, title: o.title, price: o.price, updated: o.updated || null, source: o.source || null,
-                    ingredient, basis: n.basis, unitPrice: n.unitPrice });
+                    url: safeUrl(o.url), ingredient, basis: n.basis, unitPrice: n.unitPrice });
     }
     return { offers, dropped };
   }
@@ -120,7 +126,7 @@
       for (const s of storeIds) {
         const o = nd && best.get(s + '|' + it.name);
         if (!o || o.basis !== nd.basis) continue;
-        const cell = { cost: nd.amount * o.unitPrice, unitPrice: o.unitPrice, basis: o.basis, title: o.title,
+        const cell = { cost: nd.amount * o.unitPrice, unitPrice: o.unitPrice, basis: o.basis, title: o.title, url: o.url || null,
                        updated: o.updated, stale: isStale(o.updated, today, staleDays) };
         cells[s] = cell;
         if (!cheapest || cell.cost < cells[cheapest].cost) cheapest = s;
@@ -169,5 +175,5 @@
     };
   }
 
-  return { norm, parsePack, normalizeOffer, makeMatcher, prepare, need, isStale, compareBasket };
+  return { norm, parsePack, normalizeOffer, makeMatcher, prepare, need, isStale, compareBasket, safeUrl, storesWithData };
 });

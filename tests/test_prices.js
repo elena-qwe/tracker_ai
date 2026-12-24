@@ -118,4 +118,35 @@ test('корзина: один магазин и позиции без цены'
   assert.strictEqual(P.compareBasket([], offers, ['a'], cat, { today }).bestId, null);
 });
 
+test('партнёрские ссылки: http(s) сохраняются, опасные схемы отбрасываются', () => {
+  assert.strictEqual(P.safeUrl('https://cpa.example/click?aff=42&p=1'), 'https://cpa.example/click?aff=42&p=1');
+  for (const bad of ['javascript:alert(1)', 'data:text/html,x', '//a.b/c', 'https://a b', '', null, undefined, 42]) {
+    assert.strictEqual(P.safeUrl(bad), null, String(bad));
+  }
+  const miniCat = { 'Молоко': { basis: 'l', aliases: ['молоко'] } };
+  const { offers: prepared } = P.prepare({ offers: [
+    { store: 'a', title: 'Молоко 900 мл', price: 90, url: 'https://cpa.example/m' },
+    { store: 'b', title: 'Молоко 1 л', price: 100, url: 'javascript:alert(1)' },
+  ] }, miniCat);
+  assert.deepStrictEqual(prepared.map(o => o.url), ['https://cpa.example/m', null]);
+  const r = P.compareBasket([{ key: '1', name: 'Молоко', qty: 1000, unit: 'мл' }], prepared, ['a', 'b'], miniCat, { today });
+  assert.strictEqual(r.rows[0].cells.a.url, 'https://cpa.example/m');
+  assert.strictEqual(r.rows[0].cells.b.url, null);
+});
+
+test('магазин без данных не ломает расчёт корзины', () => {
+  const withData = P.storesWithData(offers);                 // в тестовых предложениях есть только a и b
+  assert.deepStrictEqual([...withData].sort(), ['a', 'b']);
+  const active = ['a', 'b', 'c'];                            // c — магазин, для которого в городе нет предложений
+  const usable = active.filter(id => withData.has(id));
+  assert.deepStrictEqual(usable, ['a', 'b']);
+  const r = P.compareBasket(items, offers, usable, cat, { today });
+  assert.strictEqual(r.bestId, 'a');
+  // даже если передать магазин без данных напрямую, расчёт не падает и считает его пустым
+  const raw = P.compareBasket(items, offers, ['a', 'c'], cat, { today });
+  assert.strictEqual(raw.stores.find(s => s.id === 'c').covered, 0);
+  assert.strictEqual(raw.bestId, 'a');
+  assert.strictEqual(P.compareBasket(items, offers, ['c'], cat, { today }).bestId, null);
+});
+
 console.log(`\n${passed} тестов пройдено`);

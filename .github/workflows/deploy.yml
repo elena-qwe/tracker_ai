@@ -1,0 +1,122 @@
+# Публикация мини-аппа на GitHub Pages вместе со свежими ценами. Цены в git НЕ коммитятся:
+# они собираются в самом запуске из партнёрских фидов (адреса — в Secrets) и сразу уходят в артефакт Pages.
+#
+# Один раз в репозитории: Settings → Pages → Build and deployment → Source: GitHub Actions.
+# Секреты (Settings → Secrets and variables → Actions → New repository secret) — см. раздел «Автопубликация» в README.md.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "docs/**"
+      - "pricing/**"
+      - ".github/workflows/deploy.yml"
+  schedule:
+    - cron: "17 4 * * *"   # раз в сутки, 04:17 UTC (07:17 по Москве)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Статика сайта копируется во временную папку: всё, что собирается дальше, попадает только в неё, а не в репозиторий.
+      - name: Copy site to _site
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp -R docs/. _site/
+          mkdir -p _site/prices
+
+      # Каталог ингредиентов не лежит в git: берём его из секрета PRICE_CATALOG_JSON (весь файл catalog.json целиком).
+      # Запасной вариант: файл pricing/catalog.json в репозитории, если вы решите хранить его там.
+      - name: Prepare ingredient catalog
+        id: catalog
+        env:
+          CATALOG_JSON: ${{ secrets.PRICE_CATALOG_JSON }}
+        run: |
+          if [ -n "$CATALOG_JSON" ]; then
+            printf '%s' "$CATALOG_JSON" > _site/prices/catalog.json
+          elif [ -f pricing/catalog.json ]; then
+            cp pricing/catalog.json _site/prices/catalog.json
+          fi
+          if [ -f _site/prices/catalog.json ]; then
+            if ! python3 -I -c "import json,sys; d=json.load(open('_site/prices/catalog.json', encoding='utf-8')); sys.exit(0 if isinstance(d, dict) and d else 1)"; then
+              echo "::error::Каталог ингредиентов не является корректным JSON-объектом (проверьте секрет PRICE_CATALOG_JSON)"
+              exit 1
+            fi
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Каталог ингредиентов не задан (секрет PRICE_CATALOG_JSON): сайт опубликуется без цен, в приложении будет заглушка."
+          fi
+
+      # Демо-данные (с плашкой «демо») нужны для базового отображения. Сборка ниже заменяет только те города,
+      # по которым реально получены цены; если фиды не заданы, демо остаётся нетронутым.
+      - name: Generate demo prices
+        if: steps.catalog.outputs.found == 'true'
+        run: python3 -m pricing.make_demo --out _site/prices --catalog _site/prices/catalog.json
+
+      # Адреса фидов — из секретов. Пустой или незаданный секрет = «фид не настроен»: это не ошибка, магазин пропускается.
+      # Секреты по городам нужны, только если у города свой фид; их список ограничен городами из pricing/sources.example.json.
+      - name: Build prices from feeds
+        id: build
+        if: steps.catalog.outputs.found == 'true'
+        continue-on-error: true   # сбой одного фида не должен останавливать публикацию остального
+        env:
+          FEED_PYATEROCHKA_URL: ${{ secrets.FEED_PYATEROCHKA_URL }}
+          FEED_SPAR_URL: ${{ secrets.FEED_SPAR_URL }}
+          FEED_PYATEROCHKA_MOSCOW_URL: ${{ secrets.FEED_PYATEROCHKA_MOSCOW_URL }}
+          FEED_SPAR_MOSCOW_URL: ${{ secrets.FEED_SPAR_MOSCOW_URL }}
+          FEED_PYATEROCHKA_SPB_URL: ${{ secrets.FEED_PYATEROCHKA_SPB_URL }}
+          FEED_SPAR_SPB_URL: ${{ secrets.FEED_SPAR_SPB_URL }}
+          FEED_PYATEROCHKA_NNOV_URL: ${{ secrets.FEED_PYATEROCHKA_NNOV_URL }}
+          FEED_SPAR_NNOV_URL: ${{ secrets.FEED_SPAR_NNOV_URL }}
+        run: python3 -m pricing.build --out _site/prices --catalog _site/prices/catalog.json
+
+      - name: Warn if a feed failed
+        if: steps.build.outcome == 'failure'
+        run: echo "::warning::Не удалось загрузить хотя бы один фид (подробности в логе шага «Build prices from feeds»). Сайт опубликован с тем, что получилось."
+
+      # Отчёт о нераспознанных товарах: скачивается со страницы запуска во вкладке Actions (раздел Artifacts внизу).
+      - name: Save unmatched-items report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unmatched-items
+          path: |
+            pricing/unmatched_items.txt
+            pricing/unmatched_items.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

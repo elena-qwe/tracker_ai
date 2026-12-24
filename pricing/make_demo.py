@@ -2,7 +2,7 @@
 
 Это не цены магазинов. Реальные категории продуктов и реалистичные названия фасовок, но цены получены
 из условной базовой цены по формуле (город × магазин × случайный разброс). Во всех файлах стоит demo: true,
-а в приложении показывается соответствующая плашка. Запуск:  python -m pricing.make_demo"""
+а в приложении показывается соответствующая плашка. Запуск:  python -m pricing.make_demo [--out папка] [--catalog catalog.json]"""
 from __future__ import annotations
 
 import json
@@ -96,18 +96,23 @@ def build_city(city: dict, catalog: Catalog) -> dict:
     }
 
 
-def main() -> None:
-    catalog = Catalog.load()
+def main(out_dir: Path = OUT_DIR, catalog_path: Path | None = None) -> None:
+    catalog = Catalog.load(catalog_path) if catalog_path else Catalog.load()
     missing = set(catalog.items) - set(PRICES)
     assert not missing, f"Нет демо-цен для: {missing}"
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
     for city in CITIES:
         data = build_city(city, catalog)
-        (OUT_DIR / f"{city['id']}.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        (out_dir / f"{city['id']}.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         print(city["name"], len(data["offers"]), "предложений")
     cities = [{"id": c["id"], "name": c["name"], "stores": [s["id"] for s in STORES]} for c in CITIES]
-    (OUT_DIR / "cities.json").write_text(json.dumps(cities, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out_dir / "cities.json").write_text(json.dumps(cities, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    ap = argparse.ArgumentParser(description="Демо-данные цен (не цены магазинов)")
+    ap.add_argument("--out", type=Path, default=OUT_DIR, help="куда писать файлы городов (по умолчанию docs/prices)")
+    ap.add_argument("--catalog", type=Path, help="путь к catalog.json (по умолчанию docs/prices/catalog.json)")
+    a = ap.parse_args()
+    main(a.out, a.catalog)

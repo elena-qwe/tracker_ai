@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from typing import Iterable
 
-from ..models import Offer
+from ..models import Offer, clean_url
 from .base import PriceSource, read_resource
 
 
@@ -20,7 +20,7 @@ class JsonFeedSource(PriceSource):
 
     mapping связывает поля фида с полями Offer, например:
     {"items": "data.products", "title": "name", "price": "price.current", "updated": "updated_at",
-     "pack_value": "weight", "pack_unit": "unit"}"""
+     "pack_value": "weight", "pack_unit": "unit", "url": "link"}   (url и pack_* необязательны)"""
 
     name = "feed"
 
@@ -39,4 +39,5 @@ class JsonFeedSource(PriceSource):
                 store=self.store, title=str(title), price=float(price),
                 updated=str(_dig(row, m.get("updated", "")) or "")[:10], source=self.name,
                 pack={"value": float(pv), "unit": str(pu).lower()} if pv and pu else None,
+                url=clean_url(_dig(row, m.get("url", ""))),
             )

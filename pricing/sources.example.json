@@ -1,16 +1,32 @@
 {
-  "_comment": "Пример конфига. Скопируйте в pricing/sources.json и укажите реальные источники, на которые у вас есть право: партнёрский фид магазина, открытые данные об акциях, накопленные чеки пользователей.",
+  "_comment": "Шаблон без секретов. Адреса фидов НЕ пишите сюда: задайте их переменными окружения FEED_<МАГАЗИН>_URL (например FEED_PYATEROCHKA_URL, FEED_SPAR_URL) или FEED_<МАГАЗИН>_<ГОРОД>_URL (FEED_SPAR_MOSCOW_URL). Если нужны свои настройки, скопируйте файл в pricing/sources.json (он в .gitignore) и можно указать location.",
   "cities": [
     {
       "id": "moscow",
       "name": "Москва",
       "stores": [{"id": "pyaterochka", "name": "Пятёрочка"}, {"id": "spar", "name": "SPAR"}],
       "sources": [
-        {"type": "yml", "store": "spar", "location": "feeds/spar-moscow.xml"},
-        {"type": "json", "store": "pyaterochka", "location": "feeds/pyaterochka-moscow.json",
-         "mapping": {"items": "products", "title": "name", "price": "price", "updated": "updated_at",
-                     "pack_value": "weight", "pack_unit": "unit"}},
+        {"type": "yml", "store": "pyaterochka"},
+        {"type": "yml", "store": "spar"},
         {"type": "receipts", "store": "pyaterochka", "location": "data/receipts.json"}
+      ]
+    },
+    {
+      "id": "spb",
+      "name": "Санкт-Петербург",
+      "stores": [{"id": "pyaterochka", "name": "Пятёрочка"}, {"id": "spar", "name": "SPAR"}],
+      "sources": [
+        {"type": "yml", "store": "pyaterochka"},
+        {"type": "yml", "store": "spar"}
+      ]
+    },
+    {
+      "id": "nnov",
+      "name": "Нижний Новгород",
+      "stores": [{"id": "pyaterochka", "name": "Пятёрочка"}, {"id": "spar", "name": "SPAR"}],
+      "sources": [
+        {"type": "yml", "store": "pyaterochka"},
+        {"type": "yml", "store": "spar"}
       ]
     }
   ]

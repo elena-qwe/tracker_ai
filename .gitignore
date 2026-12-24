@@ -12,6 +12,9 @@ pricing/sources.json
 pricing/sources.*.json
 !pricing/sources.example.json
 
+# отчёт сборщика о нераспознанных товарах из фидов (создаётся при каждой сборке)
+pricing/unmatched_items.*
+
 # локальные фиды магазинов и накопленные чеки пользователей
 feeds/
 data/

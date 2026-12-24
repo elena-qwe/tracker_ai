@@ -4,7 +4,7 @@ import re
 import xml.etree.ElementTree as ET
 from typing import Iterable
 
-from ..models import Offer
+from ..models import Offer, clean_url
 from .base import PriceSource, read_resource
 
 # названия <param>, в которых магазины пишут фасовку
@@ -34,7 +34,8 @@ class YmlFeedSource(PriceSource):
             if not title or not price:
                 continue
             yield Offer(store=self.store, title=title, price=float(price.replace(",", ".")),
-                        updated=updated, source=self.name, pack=self._pack(el))
+                        updated=updated, source=self.name, pack=self._pack(el),
+                        url=clean_url(el.findtext("url")))  # у партнёрских фидов это партнёрская ссылка
 
     @staticmethod
     def _pack(el):

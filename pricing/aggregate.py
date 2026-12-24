@@ -23,6 +23,25 @@ def attach_ingredients(offers, catalog: Catalog):
     return matched, unmatched
 
 
+def split_usable(offers, catalog: Catalog):
+    """Делит опознанные предложения на пригодные и непригодные для сравнения.
+
+    Непригодные (приложение отбросило бы их молча, поэтому попадают в отчёт):
+    no_pack        — в названии и параметрах нет фасовки, цену за кг/л/шт посчитать нельзя;
+    basis_mismatch — мера не совпадает с мерой ингредиента в каталоге (например, цена за штуку у ингредиента в кг).
+    Возвращает (пригодные, [(предложение, причина)])."""
+    usable, unusable = [], []
+    for o in offers:
+        n = normalize_offer(o.title, o.price, o.pack)
+        if n is None:
+            unusable.append((o, "no_pack"))
+        elif n["basis"] != catalog.items[o.ingredient]["basis"]:
+            unusable.append((o, "basis_mismatch"))
+        else:
+            usable.append(o)
+    return usable, unusable
+
+
 def crowd_aggregate(offers, today: date, window_days: int = 21, outlier: float = 0.5, min_obs: int = 2):
     """Превращает отдельные цены из чеков в одну цену на (магазин, ингредиент).
 
