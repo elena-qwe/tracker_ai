@@ -1,4 +1,23 @@
+# секреты и окружение
 .env
+.env.*
+!.env.example
 .venv/
 .idea/
 __pycache__/
+
+# настройки источников цен: могут содержать приватные ссылки на фиды и ключи доступа
+# (шаблон без секретов — pricing/sources.example.json)
+pricing/sources.json
+pricing/sources.*.json
+!pricing/sources.example.json
+
+# локальные фиды магазинов и накопленные чеки пользователей
+feeds/
+data/
+*.feed.xml
+*.feed.json
+receipts*.json
+
+# данные о ценах (каталог, демо-цены, цены по городам): в репозиторий не добавляем
+docs/prices/

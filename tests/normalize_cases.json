@@ -1,0 +1,14 @@
+[
+  {"title": "Куриное филе 700 г", "price": 329, "basis": "kg", "unit_price": 470},
+  {"title": "Филе цыплёнка 1 кг", "price": 499, "basis": "kg", "unit_price": 499},
+  {"title": "Молоко 3,2% 0,9 л", "price": 89.9, "basis": "l", "unit_price": 99.89},
+  {"title": "Молоко 3,2% 900 мл", "price": 89.9, "basis": "l", "unit_price": 99.89},
+  {"title": "Яйца куриные С1 10 шт", "price": 109, "basis": "pcs", "unit_price": 10.9},
+  {"title": "Йогурт натуральный 4 x 125 г", "price": 100, "basis": "kg", "unit_price": 200},
+  {"title": "Мука пшеничная 2×500 г", "price": 90, "basis": "kg", "unit_price": 90},
+  {"title": "Сметана 20% 300г", "price": 75, "basis": "kg", "unit_price": 250},
+  {"title": "Масло подсолнечное 1 литр", "price": 160, "basis": "l", "unit_price": 160},
+  {"title": "Рис", "price": 126, "pack": {"value": 900, "unit": "g"}, "basis": "kg", "unit_price": 140},
+  {"title": "Укроп свежий", "price": 45, "basis": null},
+  {"title": "Колбаса 0 г", "price": 100, "basis": null}
+]

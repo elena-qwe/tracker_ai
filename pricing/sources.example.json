@@ -1,0 +1,17 @@
+{
+  "_comment": "Пример конфига. Скопируйте в pricing/sources.json и укажите реальные источники, на которые у вас есть право: партнёрский фид магазина, открытые данные об акциях, накопленные чеки пользователей.",
+  "cities": [
+    {
+      "id": "moscow",
+      "name": "Москва",
+      "stores": [{"id": "pyaterochka", "name": "Пятёрочка"}, {"id": "spar", "name": "SPAR"}],
+      "sources": [
+        {"type": "yml", "store": "spar", "location": "feeds/spar-moscow.xml"},
+        {"type": "json", "store": "pyaterochka", "location": "feeds/pyaterochka-moscow.json",
+         "mapping": {"items": "products", "title": "name", "price": "price", "updated": "updated_at",
+                     "pack_value": "weight", "pack_unit": "unit"}},
+        {"type": "receipts", "store": "pyaterochka", "location": "data/receipts.json"}
+      ]
+    }
+  ]
+}

@@ -138,6 +138,39 @@
     .pantry { background: var(--surface); border-radius: 14px; padding: 14px 16px; font-size: 15px; margin-top: 8px; }
     .fine { font-size: 12px; color: var(--hint); margin-top: 24px; text-align: center; }
 
+    /* ── вкладки и сравнение цен ── */
+    .tabs { display: flex; gap: 4px; padding: 4px; background: var(--surface); border-radius: 14px; margin: 4px 0 8px; }
+    .tabs button { flex: 1; height: 40px; border-radius: 11px; font-size: 15px; font-weight: 600; color: var(--hint); }
+    .tabs button.on { background: var(--bg); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+    .demo { border-color: var(--warn); color: var(--warn); font-size: 13px; }
+    .select { position: relative; }
+    .select select { appearance: none; -webkit-appearance: none; width: 100%; height: 52px; padding: 0 44px 0 16px; border: none; outline: none;
+                     border-radius: 14px; background: var(--surface); color: var(--text); font-size: 16px; font-family: inherit; font-weight: 500; }
+    .select::after { content: "⌄"; position: absolute; right: 18px; top: 10px; font-size: 20px; color: var(--hint); pointer-events: none; }
+    .chip.store.on { background: var(--accent); color: var(--on-accent); text-decoration: none; }
+    .shop { background: var(--surface); border-radius: var(--radius); padding: 16px; margin-bottom: 10px; border: 2px solid transparent; }
+    .shop.best { border-color: var(--accent); }
+    .shop-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .shop-name { font-weight: 600; font-size: 17px; }
+    .shop-total { font-size: 24px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+    .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--accent); color: var(--on-accent); margin-left: 8px; vertical-align: 2px; }
+    .shop .meta, .mixed .meta { margin-top: 4px; }
+    .meta.warn { color: var(--warn); }
+    .mixed { background: var(--accent-soft); border-radius: var(--radius); padding: 16px; margin-bottom: 10px; }
+    .mixed b { color: var(--accent); }
+    .cmp { padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+    .cmp-top { display: flex; justify-content: space-between; gap: 12px; }
+    .cmp-top .qty { color: var(--hint); white-space: nowrap; font-size: 14px; }
+    .cells { display: flex; gap: 8px; margin-top: 6px; }
+    .cell { flex: 1; padding: 6px 10px; border-radius: 10px; background: var(--surface); font-size: 13px; color: var(--hint); }
+    .cell b { display: block; font-size: 15px; color: var(--text); font-variant-numeric: tabular-nums; }
+    .cell.win { background: var(--accent-soft); }
+    .cell.win b { color: var(--accent); }
+    .cell.stale b::after { content: " ⏱"; font-size: 12px; }
+    .cmp-more { display: none; margin-top: 8px; font-size: 13px; color: var(--hint); }
+    .cmp.open .cmp-more { display: block; }
+    .cmp-more div { padding: 2px 0; }
+
     /* ── нижняя панель ── */
     .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 24px 20px calc(16px + env(safe-area-inset-bottom));
            background: linear-gradient(to top, var(--bg) 62%, transparent); pointer-events: none; }
@@ -156,6 +189,7 @@
   <div class="bar"><div class="bar-in" id="bar"></div></div>
 
   <script src="recipes.js"></script>
+  <script src="prices.js"></script>
   <script>
     // ───────── Telegram ─────────
     // Вне Telegram (обычный браузер) подставляем заглушку, чтобы можно было отлаживать
@@ -172,6 +206,9 @@
     const DEFAULTS = {
       step: 1, dinners: 4, people: 2, withBreakfast: false, withLunch: false,
       chips: [], custom: '', plan: null, checked: {},
+      tab: 'list',        // вкладка шага 4: 'list' (список) или 'compare' (где дешевле)
+      city: null,         // выбранный город (id из prices/cities.json)
+      storesOff: [],      // магазины, исключённые из сравнения
     };
     let S;
     try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
@@ -357,6 +394,44 @@
       if (tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
     }
 
+    // ───────── Цены (файлы по городам) ─────────
+    // prices/cities.json — список городов, prices/<город>.json — предложения магазинов, prices/catalog.json — каталог продуктов.
+    // Файлы кладёт в репозиторий сборщик pricing/build.py (фиды, чеки) или демо-генератор pricing/make_demo.py.
+    // Папка docs/prices в репозиторий не попадает (см. .gitignore). Чтобы подключить цены, выложите её отдельно
+    // (например, на другой хостинг) и впишите сюда адрес, например 'https://example.com/prices/'.
+    const PRICES_BASE = 'prices/';
+    const PR = { cities: null, catalog: null, byCity: {}, loading: false, error: null };
+
+    async function fetchJson(file) {
+      const r = await fetch(PRICES_BASE + file, { cache: 'no-cache' }); // каждый раз проверяем, не обновился ли файл
+      if (!r.ok) { const e = new Error(file + ': ' + r.status); e.status = r.status; throw e; }
+      return r.json();
+    }
+
+    async function ensurePrices() {
+      if (PR.loading) return;
+      PR.loading = true; PR.error = null;
+      try {
+        PR.cities = PR.cities || await fetchJson('cities.json');
+        PR.catalog = PR.catalog || await fetchJson('catalog.json');
+        if (!PR.cities.some(c => c.id === S.city)) { S.city = PR.cities[0].id; save(); }
+        const id = S.city;
+        if (!PR.byCity[id]) {
+          const data = await fetchJson(`${id}.json`);
+          PR.byCity[id] = { data, ...Prices.prepare(data, PR.catalog) };
+        }
+      } catch (e) {
+        PR.error = e.status === 404 ? 'none' : 'Не удалось загрузить цены. Проверьте соединение и попробуйте ещё раз.';
+      }
+      PR.loading = false;
+      if (S.step === 4 && S.tab === 'compare') render();
+    }
+
+    const money = x => Math.round(x).toLocaleString('ru-RU') + ' ₽';
+    const fmtDate = iso => iso ? new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', '') : '—';
+    const BASIS_LABEL = { kg: 'кг', l: 'л', pcs: 'шт' };
+    const fmtUnitPrice = (p, basis) => (p >= 100 ? Math.round(p) : p.toFixed(1).replace('.', ',')) + ' ₽/' + BASIS_LABEL[basis];
+
     // ───────── Экраны ─────────
     function go(step) { S.step = step; save(); render(true); window.scrollTo(0, 0); }
 
@@ -468,14 +543,13 @@
       return out;
     }
 
-    function viewList() {
+    function listBody() {
       const { groups, pantry } = shoppingList();
       const keys = groups.flatMap(g => g.items.map(e => e.key));
       const bought = h('p', { class: 'bought' });
       const updateBought = () => { bought.textContent = `Куплено ${keys.filter(k => S.checked[k]).length} из ${keys.length}`; };
       updateBought();
       const out = [
-        h('h1', {}, 'Список покупок'),
         h('p', { class: 'lead' }, `Всё для меню на ${S.people} ${plural(S.people, ['человека', 'человек', 'человек'])}.`),
         bought,
       ];
@@ -495,9 +569,120 @@
         out.push(h('div', { class: 'group' }, h('h3', {}, 'Проверьте дома'), h('div', { class: 'pantry' }, pantry.join(', '))));
       }
       out.push(
-        h('button', { class: 'link', onclick: () => { S = { ...DEFAULTS, chips: S.chips, custom: S.custom }; OPEN.clear(); save(); render(true); window.scrollTo(0, 0); } }, 'Начать заново'),
+        h('button', { class: 'link', onclick: () => { S = { ...DEFAULTS, chips: S.chips, custom: S.custom, city: S.city, storesOff: S.storesOff }; OPEN.clear(); save(); render(true); window.scrollTo(0, 0); } }, 'Начать заново'),
         h('div', { class: 'fine' }, 'Состав готовых продуктов проверяйте самостоятельно.'));
       return out;
+    }
+
+    // Экран «Где дешевле»: сравнение стоимости всего списка по магазинам выбранного города
+    function viewCompare() {
+      if (PR.error === 'none') { // файлов с ценами нет: источник данных ещё не подключён
+        return [h('div', { class: 'empty' }, h('div', { class: 'big' }, '🏷️'),
+          h('div', {}, 'Сравнение цен скоро появится'), h('div', { class: 'meta' }, 'Данные о ценах в магазинах ещё не подключены.'))];
+      }
+      if (PR.error) {
+        return [h('div', { class: 'note' }, PR.error), h('button', { class: 'link', onclick: () => { PR.error = null; render(); } }, 'Повторить')];
+      }
+      if (!(PR.cities && PR.catalog && PR.byCity[S.city])) {
+        if (!PR.loading) ensurePrices();
+        return [h('div', { class: 'empty' }, h('div', { class: 'big' }, '🛒'), h('div', {}, 'Загружаю цены…'))];
+      }
+      const { data, offers } = PR.byCity[S.city];
+      const stores = data.stores;
+      let active = stores.map(s => s.id).filter(id => !S.storesOff.includes(id));
+      if (!active.length) { S.storesOff = []; active = stores.map(s => s.id); }
+      const shopName = id => (stores.find(s => s.id === id) || {}).name || id;
+      const items = shoppingList().groups.flatMap(g => g.items.map(e => ({ key: e.key, name: e.name, qty: e.qty, unit: e.unit })));
+      const r = Prices.compareBasket(items, offers, active, PR.catalog);
+      const out = [];
+
+      if (data.demo) {
+        out.push(h('div', { class: 'note demo' }, '⚠️ Демо-данные: цены условные и не взяты из магазинов. Реальные цены появятся после подключения товарных фидов и чеков.'));
+      }
+
+      // 1. выбор города и магазинов
+      const sel = h('select', { 'aria-label': 'Город' }, PR.cities.map(c => h('option', { value: c.id }, c.name)));
+      sel.value = S.city;
+      sel.onchange = () => { S.city = sel.value; save(); buzz(); render(); };
+      out.push(h('div', { class: 'eyebrow' }, 'Город'), h('div', { class: 'select' }, sel));
+      if (stores.length > 1) {
+        out.push(h('div', { class: 'eyebrow' }, 'Магазины'), h('div', { class: 'chips' }, stores.map(s => {
+          const on = active.includes(s.id);
+          return h('button', {
+            class: 'chip store' + (on ? ' on' : ''),
+            onclick: () => {
+              if (on && active.length === 1) { toast('Нужен хотя бы один магазин'); return; }
+              S.storesOff = on ? [...S.storesOff, s.id] : S.storesOff.filter(x => x !== s.id);
+              save(); buzz(); render();
+            },
+          }, s.name);
+        })));
+      }
+
+      if (!r.bestId) {
+        out.push(h('div', { class: 'empty' }, h('div', { class: 'big' }, '🤷'), h('div', {}, 'Для этого списка в выбранном городе нет цен')));
+        return out;
+      }
+
+      // 2. итоги по магазинам: самый выгодный вариант для всей корзины
+      const best = r.stores.find(s => s.id === r.bestId);
+      out.push(h('div', { class: 'eyebrow' }, 'Итого по магазинам'));
+      r.stores.forEach(s => {
+        const isBest = s.id === r.bestId;
+        const upd = s.oldest ? `Цены обновлены ${fmtDate(s.oldest)}${s.newest !== s.oldest ? '–' + fmtDate(s.newest) : ''}` : '';
+        out.push(h('div', { class: 'shop' + (isBest ? ' best' : '') },
+          h('div', { class: 'shop-top' },
+            h('div', { class: 'shop-name' }, shopName(s.id), isBest ? h('span', { class: 'badge' }, 'выгоднее всего') : null),
+            h('div', { class: 'shop-total' }, s.covered ? money(s.total) : '—')),
+          !isBest && s.covered === best.covered ? h('div', { class: 'meta' }, `на ${money(s.total - best.total)} дороже`) : null,
+          s.covered < items.length
+            ? h('div', { class: 'meta warn' }, `Нет цены на ${items.length - s.covered} из ${items.length}: ${s.missing.slice(0, 3).join(', ')}${s.missing.length > 3 ? '…' : ''}`)
+            : null,
+          upd ? h('div', { class: 'meta' }, upd + (s.stale ? ` · давно не обновлялись: ${s.stale}` : '')) : null));
+      });
+
+      // 3. выгодный вариант по каждому товару
+      if (active.length > 1) {
+        const parts = Object.entries(r.mixed.counts).map(([id, n]) => `${shopName(id)} — ${n}`).join(', ');
+        out.push(h('div', { class: 'mixed' },
+          h('div', { class: 'shop-top' }, h('div', { class: 'shop-name' }, 'Каждый товар там, где дешевле'), h('div', { class: 'shop-total' }, money(r.mixed.total))),
+          r.mixed.saving >= 1
+            ? h('div', { class: 'meta' }, h('b', {}, `Экономия ${money(r.mixed.saving)}`), ` против «${shopName(r.bestId)}»`)
+            : h('div', { class: 'meta' }, 'Здесь выгоднее купить всё в одном магазине'),
+          h('div', { class: 'meta' }, 'Позиций: ' + parts)));
+      }
+
+      // 4. по товарам: стоимость нужного количества в каждом магазине, лучшая цена подсвечена
+      out.push(h('div', { class: 'eyebrow' }, 'По товарам'));
+      const byKey = Object.fromEntries(items.map(i => [i.key, i]));
+      r.rows.forEach(row => {
+        const it = byKey[row.key];
+        const k = 'r:' + row.key;
+        const el = h('div', { class: 'cmp' + (OPEN.has(k) ? ' open' : ''), onclick: () => { el.classList.toggle('open'); OPEN.has(k) ? OPEN.delete(k) : OPEN.add(k); } },
+          h('div', { class: 'cmp-top' }, h('div', { class: 'nm' }, row.name), h('div', { class: 'qty' }, fmtQty(it.qty, it.unit))),
+          h('div', { class: 'cells' }, active.map(id => {
+            const c = row.cells[id];
+            return h('div', { class: 'cell' + (c && row.cheapest === id && active.length > 1 ? ' win' : '') + (c && c.stale ? ' stale' : '') },
+              shopName(id), h('b', {}, c ? money(c.cost) : '—'));
+          })),
+          h('div', { class: 'cmp-more' }, active.map(id => {
+            const c = row.cells[id];
+            return h('div', {}, c ? `${shopName(id)}: ${c.title} · ${fmtUnitPrice(c.unitPrice, c.basis)} · обновлено ${fmtDate(c.updated)}${c.stale ? ' (давно)' : ''}` : `${shopName(id)}: цены нет`);
+          })));
+        out.push(el);
+      });
+      if (r.unpriced.length) out.push(h('div', { class: 'fine' }, `Без цены ни в одном магазине: ${[...new Set(r.unpriced)].join(', ')}`));
+      out.push(h('div', { class: 'fine' }, '⏱ — цена обновлялась больше двух недель назад. Расчёт ориентировочный: стоимость нужного количества по цене за кг, л или шт, без учёта размера упаковки.'));
+      return out;
+    }
+
+    function viewList() {
+      const tab = (id, text) => h('button', { class: S.tab === id ? 'on' : '', onclick: () => { S.tab = id; save(); buzz(); render(); } }, text);
+      return [
+        h('h1', {}, 'Список покупок'),
+        h('div', { class: 'tabs' }, tab('list', 'Список'), tab('compare', 'Где дешевле')),
+        ...(S.tab === 'compare' ? viewCompare() : listBody()),
+      ];
     }
 
     function renderBar() {
