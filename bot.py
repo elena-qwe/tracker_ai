@@ -24,17 +24,27 @@ dp = Dispatcher()
 async def start(message: Message):
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="Открыть трекер", web_app=WebAppInfo(url=WEBAPP_URL))]
+            [InlineKeyboardButton(text="Составить меню", web_app=WebAppInfo(url=WEBAPP_URL))]
         ]
     )
-    await message.answer("Привет! Жми кнопку, чтобы открыть трекер.", reply_markup=kb)
+    await message.answer(
+        "Привет! Я помогу тратить меньше на продукты, экономить время "
+        "и готовить разнообразные ужины.\n\n"
+        "Как это работает 🍿\n\n"
+        "~ вы выбираете, сколько ужинов хотите приготовить на неделе\n"
+        "~ указываете, на сколько человек\n"
+        "~ бот предлагает подборку блюд и рецепты к ним "
+        "(при желании их можно заменить)\n"
+        "~ после этого вы получаете готовый список продуктов для покупки",
+        reply_markup=kb,
+    )
 
 
 async def main():
     bot = Bot(BOT_TOKEN)
     # Кнопка меню рядом с полем ввода
     await bot.set_chat_menu_button(
-        menu_button=MenuButtonWebApp(text="Трекер", web_app=WebAppInfo(url=WEBAPP_URL))
+        menu_button=MenuButtonWebApp(text="Меню", web_app=WebAppInfo(url=WEBAPP_URL))
     )
     await dp.start_polling(bot)
 

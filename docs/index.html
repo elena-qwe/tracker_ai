@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>Трекер</title>
+  <title>Меню на неделю</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -15,110 +15,422 @@
       --btn-text: var(--tg-theme-button-text-color, #ffffff);
       --card: var(--tg-theme-secondary-bg-color, #f1f1f4);
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
-      margin: 0; padding: 16px;
+      margin: 0; padding: 16px 16px 96px;
       background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px; line-height: 1.35;
     }
-    h1 { font-size: 20px; margin: 0 0 4px; }
-    .sub { color: var(--hint); font-size: 14px; margin-bottom: 16px; }
-    form { display: flex; gap: 8px; margin-bottom: 16px; }
-    input {
-      flex: 1; padding: 12px; border-radius: 10px; border: none; outline: none;
-      background: var(--card); color: var(--text); font-size: 16px;
-    }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    h2 { font-size: 18px; margin: 20px 0 8px; }
+    .lead { color: var(--hint); font-size: 14px; margin: 0 0 16px; }
+    .dots { display: flex; gap: 6px; margin-bottom: 14px; }
+    .dots i { flex: 1; height: 4px; border-radius: 2px; background: var(--card); }
+    .dots i.on { background: var(--btn); }
+
+    .card { background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+    .row { display: flex; align-items: center; gap: 12px; }
+    .grow { flex: 1; min-width: 0; }
+    .label { font-weight: 600; }
+    .meta { color: var(--hint); font-size: 13px; }
+
+    .stepper { display: flex; align-items: center; gap: 14px; }
+    .stepper b { min-width: 24px; text-align: center; font-size: 20px; }
+    .round { width: 38px; height: 38px; border-radius: 50%; padding: 0; font-size: 22px; line-height: 1; }
+
     button {
-      border: none; border-radius: 10px; padding: 12px 16px; font-size: 16px;
-      background: var(--btn); color: var(--btn-text); cursor: pointer;
+      border: none; border-radius: 12px; padding: 12px 16px; font-size: 16px;
+      background: var(--btn); color: var(--btn-text); cursor: pointer; font-family: inherit;
     }
-    ul { list-style: none; padding: 0; margin: 0; }
-    li {
-      display: flex; align-items: center; gap: 12px;
-      background: var(--card); border-radius: 12px; padding: 12px; margin-bottom: 8px;
+    button:disabled { opacity: .4; cursor: default; }
+    button.ghost { background: transparent; color: var(--link); padding: 8px 10px; font-size: 14px; }
+    button.sec { background: var(--card); color: var(--text); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+    .chip { background: var(--card); color: var(--text); border-radius: 20px; padding: 8px 14px; font-size: 15px; }
+    .chip.on { background: var(--btn); color: var(--btn-text); }
+
+    textarea, input[type=text] {
+      width: 100%; padding: 12px; border: none; outline: none; border-radius: 12px;
+      background: var(--card); color: var(--text); font-size: 16px; font-family: inherit;
     }
-    li.done .title { text-decoration: line-through; color: var(--hint); }
-    .title { flex: 1; word-break: break-word; }
-    .del { background: none; color: var(--hint); padding: 4px 8px; font-size: 18px; }
-    input[type=checkbox] { flex: none; width: 22px; height: 22px; accent-color: var(--btn); }
-    .empty { color: var(--hint); text-align: center; margin-top: 32px; }
+    textarea { resize: none; height: 72px; }
+
+    .check { display: flex; align-items: center; gap: 12px; padding: 4px 0; }
+    input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--btn); flex: none; }
+
+    .num { width: 28px; height: 28px; border-radius: 50%; background: var(--btn); color: var(--btn-text);
+           display: flex; align-items: center; justify-content: center; font-size: 14px; flex: none; }
+    .name { font-weight: 600; }
+    details { margin-top: 8px; }
+    summary { color: var(--link); font-size: 14px; cursor: pointer; }
+    details ul { margin: 8px 0; padding-left: 18px; }
+    details ol { margin: 8px 0 0; padding-left: 20px; }
+    details li { margin-bottom: 4px; }
+    .sub { font-size: 13px; color: var(--hint); margin-top: 8px; }
+
+    .item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--card); }
+    .item .nm { flex: 1; }
+    .item .qty { color: var(--hint); white-space: nowrap; }
+    .item.done .nm, .item.done .qty { text-decoration: line-through; color: var(--hint); }
+    .note { background: var(--card); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
+
+    .bar {
+      position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px;
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg);
+      border-top: 1px solid var(--card);
+    }
+    .bar button { flex: 1; }
+    .bar button.sec { flex: 0 0 auto; }
+    .toast {
+      position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%);
+      background: #333; color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 14px; z-index: 10;
+    }
   </style>
 </head>
 <body>
-  <h1>Привет, <span id="name">друг</span>!</h1>
-  <div class="sub" id="date"></div>
+  <div id="app"></div>
+  <div class="bar" id="bar"></div>
 
-  <form id="form">
-    <input id="input" placeholder="Новая привычка или задача" autocomplete="off" maxlength="100">
-    <button type="submit">+</button>
-  </form>
-
-  <ul id="list"></ul>
-  <div class="empty" id="empty">Пока пусто — добавь первую запись</div>
-
+  <script src="recipes.js"></script>
   <script>
+    // ───────── Telegram ─────────
     // Вне Telegram (обычный браузер) подставляем заглушку, чтобы можно было отлаживать
     const tg = (window.Telegram && window.Telegram.WebApp) || { ready() {}, expand() {} };
     tg.ready();
     tg.expand();
+    const buzz = () => { try { tg.HapticFeedback && tg.HapticFeedback.selectionChanged(); } catch (e) {} };
 
-    // Имя пользователя из Telegram
-    const user = tg.initDataUnsafe && tg.initDataUnsafe.user;
-    if (user) document.getElementById('name').textContent = user.first_name;
+    // ───────── Состояние ─────────
+    const KEY = 'menu_planner_v1';
+    const DEFAULTS = {
+      step: 1, dinners: 4, people: 2, withBreakfast: false, withLunch: false,
+      chips: [], custom: '', plan: null, checked: {},
+    };
+    let S;
+    try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { S = { ...DEFAULTS }; }
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
-    const today = new Date().toISOString().slice(0, 10);
-    document.getElementById('date').textContent =
-      new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+    // ───────── Данные ─────────
+    const BY_ID = Object.fromEntries(RECIPES.map(r => [r.id, r]));
+    const MEAL_TITLES = { dinner: 'Ужины', breakfast: 'Завтраки', lunch: 'Обеды' };
+    const CAT_ORDER = ['Овощи и фрукты', 'Мясо и рыба', 'Молочное и яйца', 'Крупы и макароны', 'Бакалея', 'Хлеб и лаваш'];
 
-    // Данные: храним в localStorage (для хранения между устройствами см. tg.CloudStorage)
-    const KEY = 'tracker_items_v1';
-    let items = [];
-    try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) {}
-    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {} };
+    // Быстрые исключения: название кнопки → части слов, по которым ищем в составе блюд
+    const CHIPS = {
+      'Свинина': ['свинин'],
+      'Говядина': ['говяд'],
+      'Курица': ['кури'],
+      'Рыба и морепродукты': ['рыб', 'лосос', 'треск', 'тунец', 'креветк'],
+      'Грибы': ['гриб', 'шампиньон'],
+      'Лук': ['лук'],
+      'Чеснок': ['чеснок'],
+      'Молочные продукты': ['молок', 'сыр', 'сливк', 'сливоч', 'сметан', 'творог', 'йогурт'],
+      'Яйца': ['яйц'],
+    };
+    const SYN = { 'картошк': 'картофел', 'курятин': 'кури', 'мясо': 'мяс' };
 
-    const list = document.getElementById('list');
-    const empty = document.getElementById('empty');
+    // ───────── Утилиты ─────────
+    const norm = s => String(s).toLowerCase().replace(/ё/g, 'е');
+    const fmtNum = n => String(n).replace('.', ',');
 
-    function render() {
-      list.innerHTML = '';
-      empty.style.display = items.length ? 'none' : 'block';
-      items.forEach((it, i) => {
-        const done = it.days.includes(today);
-        const li = document.createElement('li');
-        if (done) li.className = 'done';
-
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.checked = done;
-        cb.onchange = () => {
-          it.days = cb.checked ? [...it.days, today] : it.days.filter(d => d !== today);
-          save(); render();
-          tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light');
-        };
-
-        const title = document.createElement('span');
-        title.className = 'title';
-        title.textContent = it.title + (it.days.length ? `  · ${it.days.length} дн.` : '');
-
-        const del = document.createElement('button');
-        del.className = 'del';
-        del.textContent = '✕';
-        del.onclick = () => { items.splice(i, 1); save(); render(); };
-
-        li.append(cb, title, del);
-        list.append(li);
-      });
+    function h(tag, props, ...kids) {
+      const el = document.createElement(tag);
+      for (const [k, v] of Object.entries(props || {})) {
+        if (k === 'class') el.className = v;
+        else if (k.startsWith('on')) el[k] = v;
+        else if (v !== false && v != null) el.setAttribute(k, v === true ? '' : v);
+      }
+      for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid);
+      return el;
     }
 
-    document.getElementById('form').onsubmit = e => {
-      e.preventDefault();
-      const input = document.getElementById('input');
-      const title = input.value.trim();
-      if (!title) return;
-      items.push({ title, days: [] });
-      input.value = '';
-      save(); render();
+    function toast(msg) {
+      document.querySelectorAll('.toast').forEach(t => t.remove());
+      const t = h('div', { class: 'toast' }, msg);
+      document.body.append(t);
+      setTimeout(() => t.remove(), 2200);
+    }
+
+    function shuffle(a) {
+      a = a.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // ───────── Исключения ─────────
+    function stem(word) {
+      let w = norm(word).trim();
+      if (w.length >= 5) w = w.slice(0, -1);
+      return SYN[w] || w;
+    }
+
+    function excludeTerms() {
+      const terms = [];
+      S.chips.forEach(c => (CHIPS[c] || []).forEach(t => terms.push(t)));
+      S.custom.split(/[,;\n]+/).map(stem).filter(t => t.length >= 3).forEach(t => terms.push(t));
+      return terms;
+    }
+
+    function isExcluded(r, terms) {
+      const hay = norm(r.name + ' ' + r.ing.map(i => i[0]).join(' '));
+      return terms.some(t => hay.includes(t));
+    }
+
+    const poolFor = meal => {
+      const terms = excludeTerms();
+      return RECIPES.filter(r => r.meal === meal && !isExcluded(r, terms));
     };
+
+    // ───────── Подборка ─────────
+    function activeMeals() {
+      const m = ['dinner'];
+      if (S.withBreakfast) m.push('breakfast');
+      if (S.withLunch) m.push('lunch');
+      return m;
+    }
+
+    function buildPlan() {
+      const plan = {};
+      for (const meal of activeMeals()) {
+        plan[meal] = shuffle(poolFor(meal)).slice(0, S.dinners).map(r => r.id);
+      }
+      S.plan = plan;
+      S.checked = {};
+      save();
+    }
+
+    function swap(meal, idx) {
+      const used = new Set(S.plan[meal]);
+      const options = poolFor(meal).filter(r => !used.has(r.id));
+      if (!options.length) { toast('Других подходящих блюд нет'); return; }
+      S.plan[meal][idx] = options[Math.floor(Math.random() * options.length)].id;
+      S.checked = {};
+      save(); buzz(); render();
+    }
+
+    // ───────── Количества ─────────
+    function fmtQty(total, unit) {
+      if (unit === 'г') {
+        return total >= 1000 ? fmtNum(Math.round(total / 50) * 50 / 1000) + ' кг' : Math.ceil(total / 10) * 10 + ' г';
+      }
+      if (unit === 'мл') {
+        return total >= 1000 ? fmtNum(Math.round(total / 50) * 50 / 1000) + ' л' : Math.ceil(total / 10) * 10 + ' мл';
+      }
+      return Math.ceil(total - 1e-9) + ' ' + unit; // штуки, ломтики, зубчики — покупаем целыми
+    }
+
+    function fmtRecipeQty(q, unit) {
+      if (unit === 'г' || unit === 'мл') return Math.round(q / 5) * 5 + ' ' + unit;
+      return fmtNum(Math.max(0.5, Math.round(q * 2) / 2)) + ' ' + unit;
+    }
+
+    function shoppingList() {
+      const map = new Map();
+      const pantry = new Set();
+      for (const meal of Object.keys(S.plan || {})) {
+        for (const id of S.plan[meal]) {
+          const r = BY_ID[id];
+          if (!r) continue;
+          for (const [name, unit, qty, cat] of r.ing) {
+            const key = name + '|' + unit;
+            const e = map.get(key) || { key, name, unit, cat, qty: 0 };
+            e.qty += qty * S.people;
+            map.set(key, e);
+          }
+          r.pantry.forEach(p => pantry.add(p));
+        }
+      }
+      const groups = CAT_ORDER.map(cat => ({
+        cat,
+        items: [...map.values()].filter(e => e.cat === cat).sort((a, b) => a.name.localeCompare(b.name, 'ru')),
+      })).filter(g => g.items.length);
+      return { groups, pantry: [...pantry].sort((a, b) => a.localeCompare(b, 'ru')) };
+    }
+
+    function listAsText() {
+      const { groups, pantry } = shoppingList();
+      const lines = [`🛒 Список продуктов (${S.people} чел.)`];
+      groups.forEach(g => {
+        lines.push('', g.cat + ':');
+        g.items.forEach(e => lines.push(`— ${e.name}: ${fmtQty(e.qty, e.unit)}`));
+      });
+      if (pantry.length) lines.push('', 'Проверьте дома: ' + pantry.join(', '));
+      return lines.join('\n');
+    }
+
+    async function copyText(text) {
+      try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+      const ta = h('textarea', {});
+      ta.value = text;
+      document.body.append(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+      return ok;
+    }
+
+    function shareText(text) {
+      const url = 'https://t.me/share/url?url=' + encodeURIComponent(location.href.split('#')[0]) +
+                  '&text=' + encodeURIComponent(text);
+      if (tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
+    }
+
+    // ───────── Экраны ─────────
+    function go(step) { S.step = step; save(); render(); window.scrollTo(0, 0); }
+
+    function stepper(value, min, max, onChange) {
+      return h('div', { class: 'stepper' },
+        h('button', { class: 'round', disabled: value <= min, onclick: () => { onChange(value - 1); buzz(); } }, '−'),
+        h('b', {}, String(value)),
+        h('button', { class: 'round', disabled: value >= max, onclick: () => { onChange(value + 1); buzz(); } }, '+'),
+      );
+    }
+
+    function toggleRow(text, value, onChange) {
+      const cb = h('input', { type: 'checkbox' });
+      cb.checked = value;
+      cb.onchange = () => { onChange(cb.checked); buzz(); };
+      return h('label', { class: 'check' }, cb, h('span', {}, text));
+    }
+
+    function viewParams() {
+      const set = (k, v) => { S[k] = v; save(); render(); };
+      return [
+        h('h1', {}, 'Меню на неделю 🍿'),
+        h('p', { class: 'lead' }, 'Подберём блюда и рецепты, а потом соберём готовый список продуктов для покупки.'),
+        h('div', { class: 'card' },
+          h('div', { class: 'row' },
+            h('div', { class: 'grow' }, h('div', { class: 'label' }, 'Сколько ужинов приготовить на неделе?')),
+            stepper(S.dinners, 1, 7, v => set('dinners', v)))),
+        h('div', { class: 'card' },
+          h('div', { class: 'row' },
+            h('div', { class: 'grow' }, h('div', { class: 'label' }, 'На сколько человек?')),
+            stepper(S.people, 1, 10, v => set('people', v)))),
+        h('div', { class: 'card' },
+          h('div', { class: 'meta' }, 'Дополнительно (на те же дни):'),
+          toggleRow('Подобрать завтраки', S.withBreakfast, v => { S.withBreakfast = v; save(); }),
+          toggleRow('Подобрать обеды', S.withLunch, v => { S.withLunch = v; save(); })),
+      ];
+    }
+
+    function viewExclude() {
+      const chips = Object.keys(CHIPS).map(name => {
+        const on = S.chips.includes(name);
+        return h('button', {
+          class: 'chip' + (on ? ' on' : ''),
+          onclick: () => {
+            S.chips = on ? S.chips.filter(c => c !== name) : [...S.chips, name];
+            save(); buzz(); render();
+          },
+        }, name);
+      });
+      const ta = h('textarea', { placeholder: 'Например: баклажаны, кабачок' });
+      ta.value = S.custom;
+      ta.oninput = () => { S.custom = ta.value; save(); };
+      return [
+        h('h1', {}, 'Какие продукты вы хотите исключить из подборки?'),
+        h('p', { class: 'lead' }, 'Укажите только предпочтения, без диагнозов и медицинских причин. Состав готовых продуктов проверяйте самостоятельно.'),
+        h('div', { class: 'chips' }, chips),
+        h('div', { class: 'meta' }, 'Что-то ещё (через запятую):'),
+        h('div', { style: 'height:6px' }),
+        ta,
+      ];
+    }
+
+    function recipeCard(meal, idx, r) {
+      return h('div', { class: 'card' },
+        h('div', { class: 'row' },
+          h('div', { class: 'num' }, String(idx + 1)),
+          h('div', { class: 'grow' },
+            h('div', { class: 'name' }, r.name),
+            h('div', { class: 'meta' }, `${r.time} мин · порций: ${S.people}`)),
+          h('button', { class: 'ghost', onclick: () => swap(meal, idx) }, 'Заменить')),
+        h('details', {},
+          h('summary', {}, 'Рецепт и состав'),
+          h('ul', {}, r.ing.map(([n, u, q]) => h('li', {}, `${n} — ${fmtRecipeQty(q * S.people, u)}`))),
+          r.pantry.length ? h('div', { class: 'sub' }, 'Обычно есть дома: ' + r.pantry.join(', ')) : null,
+          h('ol', {}, r.steps.map(s => h('li', {}, s)))));
+    }
+
+    function viewMenu() {
+      const out = [
+        h('h1', {}, 'Ваше меню'),
+        h('p', { class: 'lead' }, 'Любое блюдо можно заменить. Нажмите «Рецепт и состав», чтобы посмотреть детали.'),
+      ];
+      for (const meal of activeMeals()) {
+        const ids = (S.plan && S.plan[meal]) || [];
+        out.push(h('h2', {}, MEAL_TITLES[meal]));
+        if (ids.length < S.dinners) {
+          out.push(h('div', { class: 'note' }, ids.length
+            ? `Подходящих блюд нашлось ${ids.length} из ${S.dinners}. Чтобы получить больше, уберите часть исключений.`
+            : 'С такими исключениями ничего не нашлось. Вернитесь назад и уберите часть исключений.'));
+        }
+        ids.forEach((id, i) => BY_ID[id] && out.push(recipeCard(meal, i, BY_ID[id])));
+      }
+      out.push(h('div', { style: 'height:8px' }),
+        h('button', { class: 'sec', onclick: () => { buildPlan(); buzz(); render(); } }, '🔄 Подобрать заново всё'));
+      return out;
+    }
+
+    function viewList() {
+      const { groups, pantry } = shoppingList();
+      const out = [
+        h('h1', {}, 'Список продуктов 🛒'),
+        h('p', { class: 'lead' }, `На ${S.people} чел. Состав готовых продуктов проверяйте самостоятельно.`),
+      ];
+      groups.forEach(g => {
+        out.push(h('h2', {}, g.cat));
+        g.items.forEach(e => {
+          const cb = h('input', { type: 'checkbox' });
+          cb.checked = !!S.checked[e.key];
+          const row = h('label', { class: 'item' + (cb.checked ? ' done' : '') },
+            cb, h('span', { class: 'nm' }, e.name), h('span', { class: 'qty' }, fmtQty(e.qty, e.unit)));
+          cb.onchange = () => { S.checked[e.key] = cb.checked; row.classList.toggle('done', cb.checked); save(); buzz(); };
+          out.push(row);
+        });
+      });
+      if (pantry.length) {
+        out.push(h('h2', {}, 'Проверьте дома'), h('div', { class: 'note' }, pantry.join(', ')));
+      }
+      out.push(h('div', { style: 'height:12px' }),
+        h('button', { class: 'sec', onclick: () => shareText(listAsText()) }, '📤 Поделиться в Telegram'),
+        h('div', { style: 'height:8px' }),
+        h('button', { class: 'ghost', onclick: () => { S = { ...DEFAULTS, chips: S.chips, custom: S.custom }; save(); render(); window.scrollTo(0, 0); } }, 'Начать заново'));
+      return out;
+    }
+
+    function renderBar() {
+      const bar = document.getElementById('bar');
+      bar.replaceChildren();
+      const back = () => h('button', { class: 'sec', onclick: () => go(S.step - 1) }, 'Назад');
+      if (S.step === 1) {
+        bar.append(h('button', { onclick: () => go(2) }, 'Далее'));
+      } else if (S.step === 2) {
+        bar.append(back(), h('button', { onclick: () => { buildPlan(); go(3); } }, 'Подобрать меню'));
+      } else if (S.step === 3) {
+        const empty = !activeMeals().some(m => (S.plan[m] || []).length);
+        bar.append(back(), h('button', { disabled: empty, onclick: () => go(4) }, 'Список продуктов'));
+      } else {
+        bar.append(back(), h('button', {
+          onclick: async () => toast(await copyText(listAsText()) ? 'Список скопирован' : 'Не удалось скопировать'),
+        }, 'Скопировать список'));
+      }
+    }
+
+    function render() {
+      if (S.step >= 3 && !S.plan) S.step = 1;
+      const app = document.getElementById('app');
+      app.replaceChildren(
+        h('div', { class: 'dots' }, [1, 2, 3, 4].map(n => h('i', { class: n <= S.step ? 'on' : '' }))),
+        ...[viewParams, viewExclude, viewMenu, viewList][S.step - 1]());
+      renderBar();
+    }
 
     render();
   </script>
