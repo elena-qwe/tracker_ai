@@ -6,6 +6,8 @@
   1. FEED_<МАГАЗИН>_<ГОРОД>_URL — фид магазина для одного города, например FEED_SPAR_MOSCOW_URL;
   2. FEED_<МАГАЗИН>_URL         — общий фид магазина, например FEED_PYATEROCHKA_URL, FEED_SPAR_URL;
   3. поле location в конфиге (pricing/sources.json).
+Если у источника в конфиге задано "env": "pyaterochka_manual", вместо названия магазина в именах берётся оно
+(FEED_PYATEROCHKA_MANUAL_MOSCOW_URL). Значение переменной — адрес, путь к файлу или сам JSON (начинается с { или [).
 Конфиг: аргумент командной строки → pricing/sources.json → pricing/sources.example.json (в нём нет адресов,
 структура городов и магазинов берётся оттуда, а адреса из переменных окружения). Токены из адресов в вывод не попадают.
 
@@ -28,6 +30,7 @@ from .adapters.receipts import ReceiptPriceSource
 from .adapters.yml_feed import YmlFeedSource
 from .aggregate import attach_ingredients, crowd_aggregate, merge_by_priority, split_usable
 from .catalog import Catalog
+from .models import is_inline_json
 from .report import Report
 
 HERE = Path(__file__).resolve().parent
@@ -44,7 +47,8 @@ def env_name(*parts: str) -> str:
 def resolve_location(cfg: dict, city_id: str, env) -> tuple[str | None, str | None]:
     """Возвращает (адрес фида, откуда взят). Откуда — только название источника, без самого адреса."""
     if cfg.get("type", "yml") != "receipts":  # чеки лежат в локальном файле, переменные окружения к ним не относятся
-        for name in (env_name(cfg["store"], city_id), env_name(cfg["store"])):
+        base = cfg.get("env") or cfg["store"]  # "env" нужен, когда у магазина несколько источников и им нужны разные переменные
+        for name in (env_name(base, city_id), env_name(base)):
             value = (env.get(name) or "").strip()
             if value:
                 return value, f"переменная {name}"
@@ -90,7 +94,7 @@ def build_city(city: dict, catalog: Catalog, today: date, previous: list[dict], 
         if not location:
             statuses.append((label, "пропущен", "адрес фида не задан"))
             continue
-        if not location.startswith(("http://", "https://")) and not Path(location).exists():
+        if not (is_inline_json(location) or location.startswith(("http://", "https://")) or Path(location).exists()):
             statuses.append((label, "пропущен", f"файл не найден: {location}"))
             continue
         try:

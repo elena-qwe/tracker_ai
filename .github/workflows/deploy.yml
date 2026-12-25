@@ -74,6 +74,7 @@ jobs:
 
       # Адреса фидов — из секретов. Пустой или незаданный секрет = «фид не настроен»: это не ошибка, магазин пропускается.
       # Секреты по городам нужны, только если у города свой фид; их список ограничен городами из pricing/sources.example.json.
+      # FEED_PYATEROCHKA_MANUAL_<ГОРОД>_URL: сюда кладут не адрес, а сам JSON, собранный букмарклетом tools/5ka_bookmarklet.js.
       - name: Build prices from feeds
         id: build
         if: steps.catalog.outputs.found == 'true'
@@ -87,6 +88,9 @@ jobs:
           FEED_SPAR_SPB_URL: ${{ secrets.FEED_SPAR_SPB_URL }}
           FEED_PYATEROCHKA_NNOV_URL: ${{ secrets.FEED_PYATEROCHKA_NNOV_URL }}
           FEED_SPAR_NNOV_URL: ${{ secrets.FEED_SPAR_NNOV_URL }}
+          FEED_PYATEROCHKA_MANUAL_MOSCOW_URL: ${{ secrets.FEED_PYATEROCHKA_MANUAL_MOSCOW_URL }}
+          FEED_PYATEROCHKA_MANUAL_SPB_URL: ${{ secrets.FEED_PYATEROCHKA_MANUAL_SPB_URL }}
+          FEED_PYATEROCHKA_MANUAL_NNOV_URL: ${{ secrets.FEED_PYATEROCHKA_MANUAL_NNOV_URL }}
         run: python3 -m pricing.build --out _site/prices --catalog _site/prices/catalog.json
 
       - name: Warn if a feed failed

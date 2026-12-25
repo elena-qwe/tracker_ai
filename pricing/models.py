@@ -15,8 +15,15 @@ def clean_url(value) -> str | None:
     return url
 
 
+def is_inline_json(location: str) -> bool:
+    """Значение переменной окружения может быть не адресом, а самим JSON (так в CI передают данные, собранные вручную)."""
+    return location.lstrip()[:1] in ("{", "[")
+
+
 def redact(location: str) -> str:
     """Для логов и сообщений об ошибках: адрес фида часто содержит токен, поэтому показываем только хост."""
+    if is_inline_json(location):
+        return "<JSON из переменной>"
     if location.startswith(("http://", "https://")):
         return f"{urlsplit(location).scheme}://{urlsplit(location).hostname}/…"
     return location

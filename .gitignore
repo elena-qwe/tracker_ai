@@ -20,6 +20,8 @@ feeds/
 data/
 *.feed.xml
 *.feed.json
+# файлы, скачанные закладкой tools/5ka_bookmarklet.js (это данные о ценах, в git им не место)
+5ka_prices_*.json
 receipts*.json
 
 # данные о ценах (каталог, демо-цены, цены по городам): в репозиторий не добавляем

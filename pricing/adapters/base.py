@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Iterable
 
-from ..models import Offer, redact
+from ..models import Offer, is_inline_json, redact
 
 
 class PriceSource(ABC):
@@ -28,7 +28,9 @@ class FeedError(RuntimeError):
 
 
 def read_resource(location: str, headers: dict | None = None, timeout: int = 60) -> bytes:
-    """Читает локальный файл или https-адрес фида (с заголовками авторизации партнёра, если нужны)."""
+    """Читает локальный файл, https-адрес фида (с заголовками авторизации партнёра, если нужны) или JSON, переданный прямо строкой."""
+    if is_inline_json(location):
+        return location.encode("utf-8")
     if location.startswith(("http://", "https://")):
         req = urllib.request.Request(location, headers=headers or {})
         try:

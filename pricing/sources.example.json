@@ -1,5 +1,5 @@
 {
-  "_comment": "Шаблон без секретов. Адреса фидов НЕ пишите сюда: задайте их переменными окружения FEED_<МАГАЗИН>_URL (например FEED_PYATEROCHKA_URL, FEED_SPAR_URL) или FEED_<МАГАЗИН>_<ГОРОД>_URL (FEED_SPAR_MOSCOW_URL). Если нужны свои настройки, скопируйте файл в pricing/sources.json (он в .gitignore) и можно указать location.",
+  "_comment": "Шаблон без секретов. Адреса фидов НЕ пишите сюда: задайте их переменными окружения FEED_<МАГАЗИН>_URL (например FEED_PYATEROCHKA_URL, FEED_SPAR_URL) или FEED_<МАГАЗИН>_<ГОРОД>_URL (FEED_SPAR_MOSCOW_URL). Если нужны свои настройки, скопируйте файл в pricing/sources.json (он в .gitignore) и можно указать location. Источник type=json с env=pyaterochka_manual принимает данные закладки tools/5ka_bookmarklet.js: JSON кладут в секрет FEED_PYATEROCHKA_MANUAL_<ГОРОД>_URL.",
   "cities": [
     {
       "id": "moscow",
@@ -8,6 +8,7 @@
       "sources": [
         {"type": "yml", "store": "pyaterochka"},
         {"type": "yml", "store": "spar"},
+        {"type": "json", "store": "pyaterochka", "env": "pyaterochka_manual", "mapping": {"items": "offers", "title": "title", "price": "price", "updated": "updated", "pack_value": "pack_value", "pack_unit": "pack_unit"}},
         {"type": "receipts", "store": "pyaterochka", "location": "data/receipts.json"}
       ]
     },
@@ -17,7 +18,8 @@
       "stores": [{"id": "pyaterochka", "name": "Пятёрочка"}, {"id": "spar", "name": "SPAR"}],
       "sources": [
         {"type": "yml", "store": "pyaterochka"},
-        {"type": "yml", "store": "spar"}
+        {"type": "yml", "store": "spar"},
+        {"type": "json", "store": "pyaterochka", "env": "pyaterochka_manual", "mapping": {"items": "offers", "title": "title", "price": "price", "updated": "updated", "pack_value": "pack_value", "pack_unit": "pack_unit"}}
       ]
     },
     {
@@ -26,7 +28,8 @@
       "stores": [{"id": "pyaterochka", "name": "Пятёрочка"}, {"id": "spar", "name": "SPAR"}],
       "sources": [
         {"type": "yml", "store": "pyaterochka"},
-        {"type": "yml", "store": "spar"}
+        {"type": "yml", "store": "spar"},
+        {"type": "json", "store": "pyaterochka", "env": "pyaterochka_manual", "mapping": {"items": "offers", "title": "title", "price": "price", "updated": "updated", "pack_value": "pack_value", "pack_unit": "pack_unit"}}
       ]
     }
   ]
